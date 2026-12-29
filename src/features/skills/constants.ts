@@ -113,6 +113,9 @@ export const SkillName = {
   AIEnhanced: "AI-enhanced",
   PromptEngineering: "Prompt engineering",
   AIAgents: "AI agents",
+  AIManagement: "AI management",
+  AgentSkills: "Agent skills",
+  HarnessEngineering: "Harness engineering",
   Communication: "Communication",
   Ownership: "Ownership",
   Collaboration: "Collaboration",
@@ -203,6 +206,18 @@ export const SKILLS: Record<SkillName, Skill> = {
     category: SkillCategory.AI,
   },
   [SkillName.AIAgents]: { label: "AI agents", category: SkillCategory.AI },
+  [SkillName.AIManagement]: {
+    label: "AI management",
+    category: SkillCategory.AI,
+  },
+  [SkillName.AgentSkills]: {
+    label: "Agent skills",
+    category: SkillCategory.AI,
+  },
+  [SkillName.HarnessEngineering]: {
+    label: "Harness engineering",
+    category: SkillCategory.AI,
+  },
   [SkillName.Communication]: {
     label: "Communication",
     category: SkillCategory.SoftSkills,
@@ -280,6 +295,9 @@ export const SKILL_GROUPS: SkillGroup[] = [
       SKILLS[SkillName.AIEnhanced],
       SKILLS[SkillName.PromptEngineering],
       SKILLS[SkillName.AIAgents],
+      SKILLS[SkillName.AIManagement],
+      SKILLS[SkillName.AgentSkills],
+      SKILLS[SkillName.HarnessEngineering],
       SKILLS[SkillName.Communication],
       SKILLS[SkillName.Ownership],
       SKILLS[SkillName.Collaboration],

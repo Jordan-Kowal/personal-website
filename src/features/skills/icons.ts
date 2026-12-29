@@ -200,6 +200,52 @@ export const SKILL_ICONS: Record<SkillName, SkillIcon> = {
       ["path", { d: "M9 13v2" }],
     ],
   },
+  [SkillName.AIManagement]: {
+    kind: "glyph",
+    nodes: [
+      ["rect", { x: "16", y: "16", width: "6", height: "6", rx: "1" }],
+      ["rect", { x: "2", y: "16", width: "6", height: "6", rx: "1" }],
+      ["rect", { x: "9", y: "2", width: "6", height: "6", rx: "1" }],
+      ["path", { d: "M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" }],
+      ["path", { d: "M12 12V8" }],
+    ],
+  },
+  [SkillName.AgentSkills]: {
+    kind: "glyph",
+    nodes: [
+      ["path", { d: "M15 12h-5" }],
+      ["path", { d: "M15 8h-5" }],
+      ["path", { d: "M19 17V5a2 2 0 0 0-2-2H4" }],
+      [
+        "path",
+        {
+          d: "M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3",
+        },
+      ],
+    ],
+  },
+  [SkillName.HarnessEngineering]: {
+    kind: "glyph",
+    nodes: [
+      [
+        "path",
+        {
+          d: "M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z",
+        },
+      ],
+      ["path", { d: "M17 21v-2" }],
+      ["path", { d: "M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10" }],
+      ["path", { d: "M21 21v-2" }],
+      ["path", { d: "M3 5V3" }],
+      [
+        "path",
+        {
+          d: "M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z",
+        },
+      ],
+      ["path", { d: "M7 5V3" }],
+    ],
+  },
   [SkillName.Communication]: {
     kind: "glyph",
     nodes: [

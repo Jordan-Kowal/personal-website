@@ -10,8 +10,6 @@
     items: InventoryItem[];
     /** Per item: whether it's being inspected, so it spins and grows. */
     spinning: boolean[];
-    /** Per item: whether a category filter leaves it out. */
-    dimmed: boolean[];
     /** Pointer in the board's CSS pixels. */
     pointer: { x: number; y: number; isInside: boolean };
     isAnimated: boolean;
@@ -23,14 +21,12 @@
   const POINTER_MAX_ANGLE = 0.45;
   const SPIN_RADIANS_PER_SECOND = 4;
   const ACTIVE_SCALE = 1.22;
-  const DIMMED_SCALE = 0.82;
-  const DIMMED_OPACITY = 0.22;
   const FOLLOW_RATE = 9;
   const SETTLED_EPSILON = 0.0005;
   const FULL_TURN = Math.PI * 2;
   const VIEWBOX_SIZE = 24;
 
-  let { items, spinning, dimmed, pointer, isAnimated }: Props = $props();
+  let { items, spinning, pointer, isAnimated }: Props = $props();
 
   const { size, invalidate } = useThrelte();
 
@@ -48,19 +44,16 @@
             metalness: 0.15,
             emissive: color,
             emissiveIntensity: 0.18,
-            transparent: true,
           }),
       ),
     ),
   );
   const groups: Group[] = $state([]);
-  const inlayMaterials: MeshStandardMaterial[] = $state([]);
   const poses = geometries.map(() => ({
     x: IDLE_TILT.x,
     y: IDLE_TILT.y,
     spin: 0,
     scale: 1,
-    opacity: 1,
   }));
 
   const nearestTurn = (angle: number) =>
@@ -81,17 +74,14 @@
             maxAngle: POINTER_MAX_ANGLE,
           })
         : { x: 0, y: 0 };
-    const isDimmed = dimmed[index] && !isActive;
     const goal = {
       x: IDLE_TILT.x + tilt.x,
       y: IDLE_TILT.y + tilt.y,
-      scale: isActive ? ACTIVE_SCALE : isDimmed ? DIMMED_SCALE : 1,
-      opacity: isDimmed ? DIMMED_OPACITY : 1,
+      scale: isActive ? ACTIVE_SCALE : 1,
     };
     pose.x += (goal.x - pose.x) * follow;
     pose.y += (goal.y - pose.y) * follow;
     pose.scale += (goal.scale - pose.scale) * follow;
-    pose.opacity += (goal.opacity - pose.opacity) * follow;
     // The inspected item spins; let go, it finishes on the closest full turn.
     if (isActive) pose.spin += SPIN_RADIANS_PER_SECOND * step;
     else pose.spin += (nearestTurn(pose.spin) - pose.spin) * follow;
@@ -100,7 +90,6 @@
       Math.abs(goal.x - pose.x) > SETTLED_EPSILON ||
       Math.abs(goal.y - pose.y) > SETTLED_EPSILON ||
       Math.abs(goal.scale - pose.scale) > SETTLED_EPSILON ||
-      Math.abs(goal.opacity - pose.opacity) > SETTLED_EPSILON ||
       Math.abs(nearestTurn(pose.spin) - pose.spin) > SETTLED_EPSILON
     );
   };
@@ -109,9 +98,6 @@
     const group = groups[index];
     const pose = poses[index];
     if (!group) return;
-    for (const material of [...bodyMaterials[index], inlayMaterials[index]]) {
-      if (material) material.opacity = pose.opacity;
-    }
     group.rotation.set(pose.x, pose.y + pose.spin, 0);
     group.scale.setScalar((items[index].size / VIEWBOX_SIZE) * pose.scale);
   };
@@ -137,7 +123,6 @@
     pointer.y;
     pointer.isInside;
     spinning;
-    dimmed;
     items;
     invalidate();
   });
@@ -146,7 +131,6 @@
   $effect(() => {
     if (isAnimated) return;
     items;
-    dimmed;
     spinning;
     for (let i = 0; i < groups.length; i++) {
       stepItem(i, 1, 0);
@@ -181,12 +165,7 @@
     />
     {#if geometries[i].inlay}
       <T.Mesh geometry={geometries[i].inlay}>
-        <T.MeshStandardMaterial
-          bind:ref={inlayMaterials[i]}
-          color={item.inlayColor}
-          roughness={0.6}
-          transparent
-        />
+        <T.MeshStandardMaterial color={item.inlayColor} roughness={0.6} />
       </T.Mesh>
     {/if}
   </T.Group>

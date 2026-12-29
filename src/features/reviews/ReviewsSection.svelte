@@ -1,157 +1,30 @@
 <script lang="ts">
-  import { Sparkles } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import { Section } from "@/components/layout";
   import { Stars } from "@/components/ui";
   import { onceVisible } from "@/utils";
   import { reviewsData } from "./data";
-  import {
-    bringToFront,
-    type CardSpot,
-    clampToTable,
-    scatterLayout,
-  } from "./utils";
+  import { REACTIONS } from "./reactions";
 
-  const CARD_WIDTH_PX = 272;
-  // Layout estimate: most reviews fit, a long one just overlaps the row below a little, like on a real table.
-  const CARD_HEIGHT_PX = 200;
-  const POP_STAGGER_MS = 130;
-  // How much a card leans into the direction it's dragged, and how fast a thrown one slows down.
-  const DRAG_TILT_PER_PX = 0.4;
-  const MAX_DRAG_TILT_DEGREES = 12;
-  const GLIDE_FRICTION = 0.9;
-  const GLIDE_STOP_PX = 0.3;
-  const TIDY_DURATION_MS = 550;
-
-  type Drag = {
-    index: number;
-    pointerId: number;
-    startX: number;
-    startY: number;
-    origin: CardSpot;
-    velocityX: number;
-    velocityY: number;
-  };
-
-  let tableWidth = $state(0);
-  let spots: CardSpot[] = $state([]);
-  let order = $state(reviewsData.map((_, i) => i));
-  let hasPopped = $state(false);
   let isArmed = $state(false);
-  let isTidying = $state(false);
-  let draggedIndex: number | null = $state(null);
-  let dragTilt = $state(0);
-  let cards: HTMLElement[] = $state([]);
-  let drag: Drag | null = null;
-  let glideFrame = 0;
+  let entered: boolean[] = $state(reviewsData.map(() => false));
+  let figures: HTMLElement[] = $state([]);
 
-  let layout = $derived(
-    scatterLayout({
-      count: reviewsData.length,
-      width: tableWidth,
-      cardWidth: Math.min(CARD_WIDTH_PX, tableWidth),
-      cardHeight: CARD_HEIGHT_PX,
-    }),
-  );
-
-  // A new table width deals the cards again, so none is stranded off the edge after a resize.
-  $effect(() => {
-    spots = layout.spots.map((spot) => ({ ...spot }));
-  });
-
-  const clampSpot = (index: number, x: number, y: number) =>
-    clampToTable({
-      x,
-      y,
-      cardWidth: cards[index]?.offsetWidth ?? CARD_WIDTH_PX,
-      cardHeight: cards[index]?.offsetHeight ?? CARD_HEIGHT_PX,
-      tableWidth,
-      tableHeight: layout.height,
+  /** Plays a character's reaction, unless it is already in the middle of one. */
+  const react = (index: number) => {
+    const figure = figures[index];
+    if (prefersReducedMotion.current || !figure) return;
+    if (figure.getAnimations().length > 0) return;
+    const { keyframes, durationInMs } = REACTIONS[reviewsData[index].character];
+    figure.animate(keyframes, {
+      duration: durationInMs,
+      easing: "ease-in-out",
     });
-
-  // A thrown card keeps sliding, slowing down, and stops at the table's edge.
-  const glide = () => {
-    if (!drag) return;
-    const { index } = drag;
-    drag.velocityX *= GLIDE_FRICTION;
-    drag.velocityY *= GLIDE_FRICTION;
-    const next = clampSpot(
-      index,
-      spots[index].x + drag.velocityX,
-      spots[index].y + drag.velocityY,
-    );
-    spots[index] = { ...spots[index], ...next };
-    const isMoving = Math.hypot(drag.velocityX, drag.velocityY) > GLIDE_STOP_PX;
-    if (isMoving) {
-      glideFrame = requestAnimationFrame(glide);
-      return;
-    }
-    drag = null;
-  };
-
-  const handlePointerDown = (
-    event: PointerEvent & { currentTarget: HTMLElement },
-    index: number,
-  ) => {
-    // Touch keeps scrolling the page: on a phone the table is a readable column, not a toy.
-    if (event.pointerType === "touch" || event.button !== 0) return;
-    cancelAnimationFrame(glideFrame);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag = {
-      index,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      origin: { ...spots[index] },
-      velocityX: 0,
-      velocityY: 0,
-    };
-    draggedIndex = index;
-    order = bringToFront(order, index);
-  };
-
-  const handlePointerMove = (event: PointerEvent) => {
-    if (!drag || draggedIndex === null || event.pointerId !== drag.pointerId) {
-      return;
-    }
-    const { index, origin } = drag;
-    const next = clampSpot(
-      index,
-      origin.x + event.clientX - drag.startX,
-      origin.y + event.clientY - drag.startY,
-    );
-    drag.velocityX = next.x - spots[index].x;
-    drag.velocityY = next.y - spots[index].y;
-    dragTilt = Math.max(
-      -MAX_DRAG_TILT_DEGREES,
-      Math.min(MAX_DRAG_TILT_DEGREES, drag.velocityX * DRAG_TILT_PER_PX),
-    );
-    spots[index] = { ...spots[index], ...next };
-  };
-
-  const handlePointerUp = (event: PointerEvent) => {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    draggedIndex = null;
-    dragTilt = 0;
-    if (prefersReducedMotion.current) {
-      drag = null;
-      return;
-    }
-    glideFrame = requestAnimationFrame(glide);
-  };
-
-  const tidyUp = () => {
-    cancelAnimationFrame(glideFrame);
-    drag = null;
-    isTidying = true;
-    spots = layout.spots.map((spot) => ({ ...spot }));
-    setTimeout(() => (isTidying = false), TIDY_DURATION_MS);
   };
 
   onMount(() => {
     isArmed = true;
-    return () => cancelAnimationFrame(glideFrame);
   });
 </script>
 
@@ -162,158 +35,172 @@
   title="Reviews"
   intro="Unfiltered feedback from people who definitely exist."
 >
-  <div class="reveal flex flex-col items-center gap-6">
-    <div class="felt">
-      <div
-        class="table"
-        class:laid-out={tableWidth > 0 && spots.length > 0}
-        class:armed={isArmed}
-        class:popped={hasPopped}
-        class:tidying={isTidying}
-        style:height={tableWidth > 0 ? `${layout.height}px` : undefined}
-        style:--stagger="{POP_STAGGER_MS}ms"
-        style:--tidy="{TIDY_DURATION_MS}ms"
-        bind:clientWidth={tableWidth}
-        {@attach onceVisible(() => (hasPopped = true))}
+  <ul class="cast" class:armed={isArmed}>
+    {#each reviewsData as review, i (review.id)}
+      <li
+        class="line"
+        class:entered={entered[i]}
+        style:--side={i % 2}
+        onpointerenter={() => react(i)}
+        {@attach onceVisible(() => (entered[i] = true))}
       >
-        {#each reviewsData as review, i (review.id)}
-          {@const spot = spots[i]}
-          {@const isDragged = draggedIndex === i}
-          <article
-            bind:this={cards[i]}
-            class="review"
-            class:dragged={isDragged}
-            style:--i={i}
-            style:z-index={order.indexOf(i) + 1}
-            style:translate={spot ? `${spot.x}px ${spot.y}px` : undefined}
-            style:rotate={spot
-              ? `${spot.rotation + (isDragged ? dragTilt : 0)}deg`
-              : undefined}
-            onpointerdown={(event) => handlePointerDown(event, i)}
-            onpointermove={handlePointerMove}
-            onpointerup={handlePointerUp}
-            onpointercancel={handlePointerUp}
-          >
-            <Stars rating={review.rating} isLit={hasPopped} size={18} />
-            <p class="m-0 leading-snug text-ink">“{review.comment}”</p>
-            <span class="font-display text-sm text-accent">{review.name}</span>
-          </article>
-        {/each}
-      </div>
-    </div>
-
-    <button type="button" class="tidy" onclick={tidyUp}>
-      <Sparkles size={16} /> Tidy up the table
-    </button>
-  </div>
+        <button
+          type="button"
+          class="actor"
+          aria-label="Poke {review.name}"
+          onclick={() => react(i)}
+        >
+          <img
+            bind:this={figures[i]}
+            src="/images/reviewers/{review.character}.webp"
+            alt=""
+            width="170"
+            height="290"
+            loading="lazy"
+            decoding="async"
+          />
+        </button>
+        <figure class="speech">
+          <figcaption class="speaker">
+            <span class="font-display text-lg text-accent">{review.name}</span>
+            <Stars rating={review.rating} isLit={entered[i]} size={16} />
+          </figcaption>
+          <blockquote class="m-0 text-ink">“{review.comment}”</blockquote>
+        </figure>
+      </li>
+    {/each}
+  </ul>
 </Section>
 
 <style>
-  /* The table's edge is invisible: it only keeps the cards from sliding off. */
-  .felt {
-    width: 100%;
-    padding: 1.5rem;
+  .cast {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 2.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  /* Without layout (no JS yet), the cards simply wrap; once measured, they're scattered by hand. */
-  .table {
-    position: relative;
+  .line {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 1.5rem;
-    width: 100%;
+    align-items: flex-end;
+    gap: 1.25rem;
   }
-  .table.laid-out {
+  /* The character stands on a patch of light, outside the box it speaks in. */
+  .actor {
+    position: relative;
+    flex: none;
+    width: 6rem;
+    border-radius: 12px;
+  }
+  .actor::before {
+    content: "";
+    position: absolute;
+    right: 6%;
+    bottom: -2px;
+    left: 6%;
+    height: 22px;
+    border-radius: 50%;
+    background: #33280f;
+    transition: background-color var(--t-surface);
+  }
+  .line:hover .actor::before {
+    background: #6b5216;
+  }
+  .actor img {
+    position: relative;
     display: block;
+    width: 100%;
+    height: auto;
+    transform-origin: 50% 96%;
   }
-  .review {
+  .speech {
+    position: relative;
+    flex: 1;
+    align-self: stretch;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 0.85rem;
-    width: min(17rem, 100%);
-    min-height: 11rem;
-    padding: 1.5rem 1.25rem;
-    border-radius: var(--radius-card);
-    border: 1px solid var(--color-line);
-    background: linear-gradient(
-      170deg,
-      var(--color-raised),
-      var(--color-surface)
-    );
-    text-align: center;
-    box-shadow: 0 18px 36px -22px rgb(0 0 0 / 0.9);
-    user-select: none;
-    transition:
-      box-shadow var(--t-surface),
-      scale var(--t-surface) var(--ease-spring);
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 1.1rem 1.25rem;
+    border-radius: 12px;
+    border: 2px solid var(--color-line);
+    background: var(--color-surface);
+    line-height: 1.45;
+    transition: border-color var(--t-control);
   }
-  .laid-out .review {
+  .line:hover .speech {
+    border-color: var(--color-accent);
+  }
+  /* The box's tail points at whoever is speaking. */
+  .speech::before {
+    content: "";
     position: absolute;
-    top: 0;
-    left: 0;
+    bottom: 2.4rem;
+    left: -9px;
+    width: 14px;
+    height: 14px;
+    rotate: 45deg;
+    border: solid var(--color-line);
+    border-width: 0 0 2px 2px;
+    background: var(--color-surface);
+    transition: border-color var(--t-control);
   }
-  @media (hover: hover) {
-    .laid-out .review {
-      cursor: grab;
-    }
+  .line:hover .speech::before {
+    border-color: var(--color-accent);
   }
-  /* Picked up: it lifts off the table, a bigger shadow under it. */
-  .review.dragged {
-    cursor: grabbing;
-    scale: 1.05;
-    box-shadow: 0 34px 60px -24px rgb(0 0 0 / 0.95);
-    border-color: color-mix(
-      in oklab,
-      var(--color-accent) 40%,
-      var(--color-line)
-    );
+  .speaker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.15rem 1rem;
   }
-  /* Waiting to be dealt: hidden only once the script is there to deal them. */
-  .armed:not(.popped) .review {
+  /* The character hops in first, then its box opens from the tail. */
+  .armed .line:not(.entered) > * {
     opacity: 0;
-    scale: 0.4;
   }
-  .popped .review {
-    animation: pop 560ms var(--ease-spring) both;
-    animation-delay: calc(var(--i) * var(--stagger));
+  .entered .actor {
+    animation: hop-in 520ms var(--ease-spring) backwards;
+    animation-delay: calc(var(--side) * 110ms);
   }
-  @keyframes pop {
+  .entered .speech {
+    transform-origin: 0 80%;
+    animation: open 320ms var(--ease-soft) backwards;
+    animation-delay: calc(var(--side) * 110ms + 200ms);
+  }
+  @keyframes hop-in {
     from {
       opacity: 0;
-      scale: 0.4;
+      transform: translateY(34px) scale(0.8);
     }
   }
-  .tidying .review {
-    transition:
-      translate var(--tidy) var(--ease-spring),
-      rotate var(--tidy) var(--ease-spring);
-  }
-  .tidy {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.55rem 1rem;
-    border-radius: 999px;
-    border: 1px solid var(--color-line);
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--color-muted);
-    transition:
-      border-color var(--t-control),
-      color var(--t-control);
-  }
-  .tidy:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+  @keyframes open {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .armed:not(.popped) .review {
+    .armed .line:not(.entered) > * {
       opacity: 1;
-      scale: 1;
     }
-    .popped .review {
-      animation: none;
+  }
+  @media (max-width: 767px) {
+    .cast {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+    .line {
+      gap: 1rem;
+    }
+    .actor {
+      width: 4.5rem;
+    }
+    .speech {
+      padding: 0.9rem 1rem;
     }
   }
 </style>

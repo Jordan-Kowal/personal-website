@@ -10,6 +10,7 @@
     Vector3,
   } from "three";
   import { HOBBIES, type Hotspot } from "./hobbies";
+  import Homestead from "./Homestead.svelte";
   import Island from "./Island.svelte";
   import {
     blendAngle,
@@ -36,7 +37,7 @@
   const FOV_DEGREES = 32;
   // Raises the grass a little above the card's bottom edge, so the card stands in it.
   const ISLAND_LIFT = 0.35;
-  const ISLAND_SCALE = 0.76;
+  const ISLAND_SCALE = 0.88;
   const BASE_DISTANCE = 13;
   const CAMERA_HEIGHT = 3.6;
   const CAMERA_SWAY = { x: 0.7, y: 0.45 };
@@ -241,6 +242,7 @@
 <T.Group position={[groupX, groupY, 0]} scale={groupScale}>
   <T.Group bind:ref={world}>
     <Island {pointer} {isAnimated} />
+    <Homestead />
   </T.Group>
 
   {#each FLOATING_ROCKS as rock, i (i)}

@@ -1,145 +1,44 @@
 <script lang="ts">
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { prefersReducedMotion, Spring } from "svelte/motion";
-  import type { Attachment } from "svelte/attachments";
+  import { ChevronLeft, ChevronRight, ExternalLink } from "@lucide/svelte";
   import { Section } from "@/components/layout";
-  import ProjectCard from "./components/ProjectCard.svelte";
+  import { PixelCursor } from "@/components/ui";
+  import { GithubIcon } from "@/components/ui/icons";
+  import { SKILL_ICONS } from "@/features/skills/icons";
+  import SkillIconSvg from "@/features/skills/inventory/SkillIconSvg.svelte";
+  import { inspectSkill } from "@/features/skills/selection.svelte";
+  import { stepIndex } from "@/utils";
+  import Cartridge from "./components/Cartridge.svelte";
+  import ProjectScreen from "./components/ProjectScreen.svelte";
   import ScreenshotModal from "./components/ScreenshotModal.svelte";
-  import { projectsData } from "./constants";
-  import { carouselPose, snapIndex, sortProjects } from "./utils";
+  import { loadProject, projectSelection } from "./selection.svelte";
+  import { SHELF } from "./shelf";
 
-  // Below this, a press is a click; past it, it becomes a drag and the click is swallowed.
-  const DRAG_THRESHOLD_PX = 6;
-  // How far the carousel stretches past its first and last card before springing back.
-  const OVERSCROLL_CARDS = 0.4;
-  const MIN_SPACING_PX = 140;
-  const MAX_SPACING_PX = 240;
-  const SPACING_SHARE = 0.24;
-  // The second card opens centred, so the first one fills the left of the stage.
-  const START_INDEX = 1;
-  // Weight of the newest pointer sample in the release speed, so one jittery event can't fling it.
-  const VELOCITY_SMOOTHING = 0.6;
+  let player: HTMLElement | undefined = $state();
+  let cartridges: HTMLElement[] = $state([]);
+  let zoomedShot: number | undefined = $state();
 
-  type Drag = {
-    startX: number;
-    startOffset: number;
-    lastX: number;
-    lastTime: number;
-    velocity: number;
-    isDragging: boolean;
-  };
-
-  let showArchived = $state(true);
-  let flippedId: number | null = $state(null);
-  let openScreenshots: string[] = $state([]);
-  let stageWidth = $state(0);
-  let drag: Drag | null = null;
-  let isClickSwallowed = false;
-
-  // Fractional index of the card at the centre: 2.5 sits half way between the third and fourth.
-  const offset = new Spring(START_INDEX, { stiffness: 0.1, damping: 0.75 });
-
-  let projects = $derived(sortProjects(projectsData, showArchived));
-  let spacing = $derived(
-    Math.min(
-      MAX_SPACING_PX,
-      Math.max(MIN_SPACING_PX, stageWidth * SPACING_SHARE),
+  let index = $derived(
+    Math.max(
+      0,
+      SHELF.findIndex((project) => project.id === projectSelection.id),
     ),
   );
-  let centered = $derived(
-    Math.min(projects.length - 1, Math.max(0, Math.round(offset.current))),
-  );
+  let project = $derived(SHELF[index]);
 
-  const goTo = (index: number) => {
-    const next = Math.min(projects.length - 1, Math.max(0, index));
-    if (next !== Math.round(offset.target)) flippedId = null;
-    offset.set(next, { instant: prefersReducedMotion.current });
+  const load = (next: number) => {
+    loadProject(SHELF[next].id);
+    // On a phone the shelf is taller than the screen: the picture comes back in view.
+    player?.scrollIntoView({ block: "nearest" });
   };
 
-  const activate = (index: number, id: number) => {
-    if (index !== centered) goTo(index);
-    else flippedId = flippedId === id ? null : id;
-  };
-
-  const toggleArchived = () => {
-    showArchived = !showArchived;
-    flippedId = null;
-    offset.set(START_INDEX, { instant: true });
-  };
-
-  const handlePointerDown = (event: PointerEvent) => {
-    if (event.button !== 0) return;
-    drag = {
-      startX: event.clientX,
-      startOffset: offset.current,
-      lastX: event.clientX,
-      lastTime: event.timeStamp,
-      velocity: 0,
-      isDragging: false,
-    };
-  };
-
-  const handlePointerMove = (event: PointerEvent) => {
-    if (!drag) return;
-    const dx = event.clientX - drag.startX;
-    if (!drag.isDragging && Math.abs(dx) < DRAG_THRESHOLD_PX) return;
-    drag.isDragging = true;
-    const next = Math.min(
-      projects.length - 1 + OVERSCROLL_CARDS,
-      Math.max(-OVERSCROLL_CARDS, drag.startOffset - dx / spacing),
-    );
-    offset.set(next, { instant: true });
-    const elapsedSeconds = (event.timeStamp - drag.lastTime) / 1000;
-    if (elapsedSeconds > 0) {
-      const sample = -(event.clientX - drag.lastX) / spacing / elapsedSeconds;
-      drag.velocity =
-        sample * VELOCITY_SMOOTHING + drag.velocity * (1 - VELOCITY_SMOOTHING);
-    }
-    drag.lastX = event.clientX;
-    drag.lastTime = event.timeStamp;
-  };
-
-  const handlePointerUp = () => {
-    if (!drag) return;
-    if (drag.isDragging) {
-      // A drag ending on another card fires no click at all: the flag must not outlive this gesture.
-      isClickSwallowed = true;
-      setTimeout(() => (isClickSwallowed = false));
-      goTo(
-        snapIndex({
-          offset: offset.current,
-          velocity: drag.velocity,
-          count: projects.length,
-        }),
-      );
-    }
-    drag = null;
-  };
-
-  // The click that ends a drag lands on whatever card is under the pointer: it must not flip it.
-  const swallowDragClick = (event: MouseEvent) => {
-    if (!isClickSwallowed) return;
-    isClickSwallowed = false;
-    event.stopPropagation();
+  const handleKeydown = (event: KeyboardEvent) => {
+    const next = stepIndex({ index, count: SHELF.length, key: event.key });
+    if (next === index) return;
     event.preventDefault();
-  };
-
-  // Listeners go on through an attachment: the stage is a plain region, not a control of its own.
-  const dragArea: Attachment<HTMLElement> = (node) => {
-    node.addEventListener("pointerdown", handlePointerDown);
-    node.addEventListener("click", swallowDragClick, { capture: true });
-    return () => {
-      node.removeEventListener("pointerdown", handlePointerDown);
-      node.removeEventListener("click", swallowDragClick, { capture: true });
-    };
+    loadProject(SHELF[next].id);
+    cartridges[next]?.focus();
   };
 </script>
-
-<svelte:window
-  onpointermove={handlePointerMove}
-  onpointerup={handlePointerUp}
-  onpointercancel={handlePointerUp}
-/>
 
 <Section
   id="projects"
@@ -148,169 +47,333 @@
   title="Projects"
   intro="Every project is a side quest. The main story can wait."
 >
-  <div class="reveal mb-6 flex flex-wrap items-center justify-between gap-4">
-    <label class="flex cursor-pointer items-center gap-3 text-sm text-muted">
-      <input
-        type="checkbox"
-        class="switch"
-        checked={showArchived}
-        onchange={toggleArchived}
-      />
-      Show retired cards
-    </label>
-    <div class="flex items-center gap-3">
+  <div
+    bind:this={player}
+    id="project-player"
+    class="reveal player"
+    role="tabpanel"
+    aria-labelledby="cartridge-{project.id}"
+  >
+    {#key project.id}
+      <ProjectScreen {project} onZoom={(shot) => (zoomedShot = shot)} />
+      <div class="info">
+        <div class="slide" style:--i={0}>
+          <span class="status" class:live={!project.archived}>
+            {project.archived ? "Retired" : "Live"}
+          </span>
+          <h3 class="name font-display">{project.name}</h3>
+        </div>
+        <p class="slide m-0 text-ink/90" style:--i={1}>
+          {project.description}
+        </p>
+        <ul class="slide skills" style:--i={2} aria-label="Built with">
+          {#each project.skills as skill (skill)}
+            <li>
+              <a
+                href="#skills"
+                class="skill"
+                onclick={() => inspectSkill(skill)}
+              >
+                <span class="skill-icon">
+                  <SkillIconSvg
+                    icon={SKILL_ICONS[skill]}
+                    color="currentColor"
+                  />
+                </span>
+                {skill}
+              </a>
+            </li>
+          {/each}
+        </ul>
+        <div class="slide actions" style:--i={3}>
+          {#if project.websiteUrl}
+            <a
+              href={project.websiteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="action primary"
+              data-strike
+            >
+              <ExternalLink size={16} /> Open
+            </a>
+          {/if}
+          {#if project.githubUrl}
+            <a
+              href={project.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="action"
+              class:primary={!project.websiteUrl}
+              data-strike
+            >
+              <GithubIcon size={16} /> Code
+            </a>
+          {/if}
+        </div>
+      </div>
+    {/key}
+    <div class="pager">
       <button
         type="button"
-        class="step-button"
+        class="step"
         aria-label="Previous project"
-        onclick={() => goTo(centered - 1)}
-        disabled={centered === 0}
+        disabled={index === 0}
+        onclick={() => load(index - 1)}
       >
         <ChevronLeft size={18} />
       </button>
       <span class="font-display text-sm text-muted" aria-live="polite">
-        {String(centered + 1).padStart(2, "0")} / {String(
-          projects.length,
-        ).padStart(2, "0")}
+        {index + 1} / {SHELF.length}
       </span>
       <button
         type="button"
-        class="step-button"
+        class="step"
         aria-label="Next project"
-        onclick={() => goTo(centered + 1)}
-        disabled={centered === projects.length - 1}
+        disabled={index === SHELF.length - 1}
+        onclick={() => load(index + 1)}
       >
         <ChevronRight size={18} />
       </button>
     </div>
   </div>
 
-  <div
-    class="reveal stage"
-    role="region"
-    aria-roledescription="carousel"
-    aria-label="Projects"
-    bind:clientWidth={stageWidth}
-    {@attach dragArea}
-  >
-    <ul class="cards m-0 list-none p-0">
-      {#each projects as project, i (project.id)}
-        {@const pose = carouselPose(i - offset.current)}
-        <li
-          class="slot"
-          style:transform="translate3d(calc(-50% + {pose.x * spacing}px), 0, {pose.z}px)
-          rotateY({pose.rotateY}deg) scale({pose.scale})"
-          style:opacity={pose.opacity}
-          style:z-index={100 - Math.round(Math.abs(i - offset.current) * 10)}
-          style:visibility={pose.opacity === 0 ? "hidden" : undefined}
-          aria-hidden={i !== centered && pose.opacity === 0}
-          onfocusin={() => goTo(i)}
-        >
-          <ProjectCard
-            {project}
-            isCentered={i === centered}
-            isFlipped={flippedId === project.id}
-            onActivate={() => activate(i, project.id)}
-            onFlipBack={() => (flippedId = null)}
-            onOpenScreenshots={(screenshots) => (openScreenshots = screenshots)}
-          />
+  <div class="reveal shelf" role="tablist" aria-label="All projects">
+    <PixelCursor target={cartridges[index]} />
+    {#each SHELF as item, i (item.id)}
+      <button
+        bind:this={cartridges[i]}
+        id="cartridge-{item.id}"
+        type="button"
+        role="tab"
+        aria-selected={i === index}
+        aria-controls="project-player"
+        tabindex={i === index ? 0 : -1}
+        onclick={() => load(i)}
+        onkeydown={handleKeydown}
+      >
+        <Cartridge project={item} isLoaded={i === index} />
+      </button>
+    {/each}
+  </div>
+
+  <noscript>
+    <ul>
+      {#each SHELF as item (item.id)}
+        <li>
+          <strong>{item.name}</strong>: {item.description}
+          {#if item.websiteUrl}<a href={item.websiteUrl}>Open</a>{/if}
+          {#if item.githubUrl}<a href={item.githubUrl}>Code</a>{/if}
         </li>
       {/each}
     </ul>
-  </div>
+  </noscript>
 </Section>
 
-{#if openScreenshots.length > 0}
+{#if zoomedShot !== undefined}
   <ScreenshotModal
-    screenshots={openScreenshots}
-    onClose={() => (openScreenshots = [])}
+    screenshots={project.screenshots}
+    startIndex={zoomedShot}
+    onClose={() => (zoomedShot = undefined)}
   />
 {/if}
 
 <style>
-  /* The far cards run past the section: clipped sideways only, so a lifted card's shadow still shows,
-     and faded out at both edges instead of cut. */
-  .stage {
+  .player {
     position: relative;
-    height: 25rem;
-    overflow-x: clip;
-    mask-image: linear-gradient(
-      90deg,
-      transparent,
-      black 12%,
-      black 88%,
-      transparent
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 1.75rem;
+    padding: 1rem;
+    border-radius: var(--radius-card);
+    border: 2px solid var(--color-line);
+    background: linear-gradient(
+      170deg,
+      var(--color-raised),
+      var(--color-surface)
     );
-    touch-action: pan-y;
-    user-select: none;
-    cursor: grab;
+    box-shadow: 0 40px 80px -40px rgb(0 0 0 / 0.9);
+    scroll-margin-top: 5rem;
   }
-  /* One perspective for the whole row, on the cards' direct parent, so they share a vanishing point. */
-  .cards {
-    position: relative;
-    height: 100%;
-    perspective: 1400px;
+  .info {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    min-width: 0;
+    padding: 1rem 1rem 4.5rem 0;
   }
-  .stage:active {
-    cursor: grabbing;
+  /* The facts follow the picture in, one line after the other. */
+  .slide {
+    animation: follow 260ms var(--ease-soft) both;
+    animation-delay: calc(var(--i) * 40ms + 60ms);
   }
-  .slot {
+  @keyframes follow {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .status::before {
+    content: "";
+    width: 0.55rem;
+    height: 0.55rem;
+    background: var(--color-line);
+  }
+  .status.live {
+    color: var(--color-accent);
+  }
+  .status.live::before {
+    background: var(--color-accent);
+    box-shadow: 0 0 10px var(--color-accent);
+  }
+  .name {
+    margin: 0.35rem 0 0;
+    font-size: clamp(1.6rem, 3vw, 2.15rem);
+    line-height: 1.05;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  .skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .skill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 7px;
+    background: #15110d;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    transition: color var(--t-control);
+  }
+  .skill:hover {
+    color: var(--color-accent);
+  }
+  .skill-icon {
+    width: 0.95rem;
+    height: 0.95rem;
+    transition: rotate var(--t-signature) var(--ease-spring);
+  }
+  .skill:hover .skill-icon {
+    rotate: -14deg;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    font-weight: 700;
+    color: var(--color-ink);
+    transition:
+      background-color var(--t-control),
+      border-color var(--t-control),
+      color var(--t-control),
+      scale var(--t-press);
+  }
+  .action:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+  .action:active {
+    scale: 0.96;
+  }
+  .action.primary {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .action.primary:hover {
+    background: var(--color-accent-deep);
+  }
+  .pager {
     position: absolute;
-    top: 0.5rem;
-    left: 50%;
-    width: min(17rem, 72vw);
-    height: 23rem;
-    transform-style: preserve-3d;
-    will-change: transform;
+    right: 1.5rem;
+    bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
   }
-  .step-button {
+  .step {
     display: grid;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 999px;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 10px;
     border: 1px solid var(--color-line);
     color: var(--color-ink);
     transition:
       border-color var(--t-control),
-      color var(--t-control);
+      color var(--t-control),
+      scale var(--t-press);
   }
-  .step-button:hover:not(:disabled) {
+  .step:hover:not(:disabled) {
     border-color: var(--color-accent);
     color: var(--color-accent);
   }
-  .step-button:disabled {
-    opacity: 0.4;
+  .step:active:not(:disabled) {
+    scale: 0.92;
   }
-  .switch {
-    appearance: none;
+  .step:disabled {
+    opacity: 0.35;
+  }
+  .shelf {
     position: relative;
-    width: 2.5rem;
-    height: 1.4rem;
-    border-radius: 999px;
-    background: var(--color-raised);
-    border: 1px solid var(--color-line);
-    cursor: pointer;
-    transition: background-color var(--t-control);
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 1rem 0.75rem;
+    margin-top: 1.75rem;
   }
-  .switch::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 999px;
-    background: var(--color-muted);
-    transition:
-      translate var(--t-surface) var(--ease-spring),
-      background-color var(--t-control);
+  .shelf button {
+    min-width: 0;
+    border-radius: 10px;
   }
-  .switch:checked {
-    background: color-mix(in oklab, var(--color-accent) 30%, transparent);
+  .shelf button:focus-visible {
+    outline-offset: 7px;
   }
-  .switch:checked::after {
-    translate: 1.1rem 0;
-    background: var(--color-accent);
+  @media (max-width: 899px) {
+    .player {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.5rem;
+      padding: 0.6rem;
+    }
+    .info {
+      min-height: 19rem;
+      padding: 0.75rem 0.6rem 4.25rem;
+    }
+    .pager {
+      right: 1rem;
+      bottom: 0.9rem;
+    }
+    .shelf {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 639px) {
+    .shelf {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.8rem 0.6rem;
+    }
   }
 </style>

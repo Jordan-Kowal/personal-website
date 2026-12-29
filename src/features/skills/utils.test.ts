@@ -2,29 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { SKILL_GROUPS, SkillName } from "./constants";
 import { SKILL_ICONS } from "./icons";
 import {
-  bagCapacity,
   inlayColor,
   layoutOffset,
   liftColor,
   relativeLuminance,
   tiltToward,
 } from "./utils";
-
-describe("bagCapacity", () => {
-  test.each([
-    { itemCount: 0, expected: 5 },
-    { itemCount: 4, expected: 5 },
-    { itemCount: 5, expected: 10 },
-    { itemCount: 9, expected: 10 },
-    { itemCount: 10, expected: 15 },
-    { itemCount: 18, expected: 20 },
-  ])(
-    "$itemCount items in rows of 5 gives $expected slots",
-    ({ itemCount, expected }) => {
-      expect(bagCapacity(itemCount, 5)).toBe(expected);
-    },
-  );
-});
 
 describe("relativeLuminance", () => {
   test.each([

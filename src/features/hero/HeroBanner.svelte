@@ -210,11 +210,12 @@
         and smarter.
       </p>
       <div
-        class="arrive flex flex-wrap items-center justify-center gap-3"
+        class="arrive flex flex-wrap items-center justify-center gap-3 lg:justify-start"
         style:--i={3}
       >
         <a
           href="#skills"
+          data-strike
           class="flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-display text-lg text-on-accent transition-[background-color,scale] duration-150 hover:bg-accent-deep active:scale-[0.97]"
         >
           <Gamepad2 size={20} /> Press start

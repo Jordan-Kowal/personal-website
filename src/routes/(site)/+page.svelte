@@ -7,6 +7,7 @@
   import { ReviewsSection } from "@/features/reviews";
   import { SkillsSection } from "@/features/skills";
   import { TimelineSection } from "@/features/timeline";
+  import { strike } from "@/utils";
 </script>
 
 <a
@@ -15,7 +16,7 @@
 >
   Skip to content
 </a>
-<div class="grain">
+<div class="grain" {@attach strike}>
   <Navbar />
   <HeroBanner />
   <main>

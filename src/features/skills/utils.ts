@@ -1,7 +1,3 @@
-/** Slots in a bag: every item plus at least one empty slot, rounded up to full rows. */
-export const bagCapacity = (itemCount: number, columns: number) =>
-  Math.ceil((itemCount + 1) / columns) * columns;
-
 const clampUnit = (value: number) => Math.min(1, Math.max(-1, value));
 
 const toChannels = (hex: string) =>

@@ -194,7 +194,7 @@
 {/each}
 
 <div
-  class="absolute flex justify-center gap-10"
+  class="absolute grid auto-cols-fr grid-flow-col"
   style:left="{GRID.left}px"
   style:top="{GRID.top + gridHeight + 50}px"
   style:width="{gridWidth}px"
@@ -217,7 +217,9 @@
           />
         </div>
       </div>
-      <span class="font-display text-xl text-accent">{slot.skill.label}</span>
+      <span class="text-center font-display text-xl leading-tight text-accent">
+        {slot.skill.label}
+      </span>
     </div>
   {/each}
 </div>

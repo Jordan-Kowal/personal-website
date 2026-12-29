@@ -4,11 +4,14 @@
 
   type Props = {
     screenshots: string[];
+    /** The one shown first. */
+    startIndex?: number;
     onClose: () => void;
   };
 
-  let { screenshots, onClose }: Props = $props();
-  let index = $state(0);
+  let { screenshots, startIndex = 0, onClose }: Props = $props();
+  // svelte-ignore state_referenced_locally: only the opening position.
+  let index = $state(startIndex);
   let dialog: HTMLDialogElement | undefined = $state();
 
   let hasSeveral = $derived(screenshots.length > 1);

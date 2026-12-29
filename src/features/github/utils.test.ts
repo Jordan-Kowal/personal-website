@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { GitHubContribution } from "./types";
 import {
+  blockCount,
   clampLevel,
   computeStreaks,
   monthStarts,
-  orbitPosition,
   parseContributions,
   toWeeks,
+  toWeekTotals,
 } from "./utils";
 
 const days = (counts: readonly number[], lastDate = "2026-09-24") => {
@@ -137,38 +138,41 @@ describe("monthStarts", () => {
   });
 });
 
-describe("orbitPosition", () => {
+describe("toWeekTotals", () => {
+  test("weeks start on Sunday, and the days outside the year are null", () => {
+    // 2026-09-24 is a Thursday: ten days back start on Tuesday the 15th.
+    const weeks = toWeekTotals(days([1, 1, 1, 1, 1, 2, 2, 2, 2, 2]));
+    expect(weeks.map(({ start, end, total }) => [start, end, total])).toEqual([
+      ["2026-09-15", "2026-09-19", 5],
+      ["2026-09-20", "2026-09-24", 10],
+    ]);
+    expect(weeks[0].days.map((day) => day?.count)).toEqual([
+      undefined,
+      undefined,
+      1,
+      1,
+      1,
+      1,
+      1,
+    ]);
+    expect(weeks[1].days).toHaveLength(7);
+    expect(weeks[1].days[6]).toBeNull();
+  });
+
+  test("no data has no week", () => {
+    expect(toWeekTotals([])).toEqual([]);
+  });
+});
+
+describe("blockCount", () => {
   test.each([
-    { name: "straight above", azimuth: 0, polar: 0, expected: [0, 10, 0] },
-    {
-      name: "horizon, from +z",
-      azimuth: 0,
-      polar: Math.PI / 2,
-      expected: [0, 0, 10],
-    },
-    {
-      name: "horizon, from +x",
-      azimuth: Math.PI / 2,
-      polar: Math.PI / 2,
-      expected: [10, 0, 0],
-    },
-    {
-      name: "a full turn is back home",
-      azimuth: Math.PI * 2,
-      polar: Math.PI / 2,
-      expected: [0, 0, 10],
-    },
-    {
-      name: "below the board",
-      azimuth: 0,
-      polar: Math.PI,
-      expected: [0, -10, 0],
-    },
-  ])("$name", ({ azimuth, polar, expected }) => {
-    const position = orbitPosition({ azimuth, polar, radius: 10 });
-    position.forEach((value, i) => {
-      expect(value).toBeCloseTo(expected[i]);
-    });
+    { total: 0, highest: 100, expected: 0 },
+    { total: 1, highest: 100, expected: 1 },
+    { total: 50, highest: 100, expected: 6 },
+    { total: 100, highest: 100, expected: 12 },
+    { total: 0, highest: 0, expected: 0 },
+  ])("$total out of $highest is $expected of 12", (row) => {
+    expect(blockCount(row.total, row.highest, 12)).toBe(row.expected);
   });
 });
 

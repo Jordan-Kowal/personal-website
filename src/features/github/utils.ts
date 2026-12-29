@@ -148,23 +148,25 @@ export const monthStarts = (
     ),
   );
 
-/**
- * A camera position on a sphere around the origin.
- * `polar` is measured from straight above (0) down to the horizon (π/2); `azimuth` 0 looks from +z.
- */
-export const orbitPosition = ({
-  azimuth,
-  polar,
-  radius,
-}: {
-  azimuth: number;
-  polar: number;
-  radius: number;
-}): [number, number, number] => {
-  const horizontal = Math.sin(polar) * radius;
-  return [
-    Math.sin(azimuth) * horizontal,
-    Math.cos(polar) * radius,
-    Math.cos(azimuth) * horizontal,
-  ];
+export type Week = {
+  start: string;
+  end: string;
+  total: number;
+  /** Sunday to Saturday; null outside the year. */
+  days: (GitHubContribution | null)[];
 };
+
+export const toWeekTotals = (contributions: GitHubContribution[]): Week[] =>
+  toWeeks(contributions).map((week) => {
+    const days = week.filter((day) => day !== null);
+    return {
+      start: days[0].date,
+      end: days[days.length - 1].date,
+      total: days.reduce((sum, day) => sum + day.count, 0),
+      days: Array.from({ length: 7 }, (_, i) => week[i] ?? null),
+    };
+  });
+
+/** Blocks in a bar of `max` blocks for the highest total. Any activity shows at least one. */
+export const blockCount = (total: number, highest: number, max: number) =>
+  total === 0 ? 0 : Math.max(1, Math.round((total / highest) * max));
