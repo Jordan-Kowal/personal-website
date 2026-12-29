@@ -94,8 +94,10 @@
       style:left={corner % 2 === 0 ? "28px" : "auto"}
       style:right={corner % 2 === 1 ? "28px" : "auto"}
       style:top={corner < 2 ? "20px" : "auto"}
-      style:bottom={corner >= 2 ? "20px" : "auto"}>+</span
+      style:bottom={corner >= 2 ? "20px" : "auto"}
     >
+      +
+    </span>
   {/each}
   <div
     class="absolute top-8 right-20 left-20 flex justify-between font-display text-lg tracking-[0.3em] text-muted"

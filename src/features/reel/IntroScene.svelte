@@ -35,8 +35,10 @@
 {#if t < INTRO_BURST_AT}
   <span
     class="absolute top-1/2 left-1/2 -translate-1/2 font-display text-[140px] leading-none text-accent"
-    style:opacity={cursorOn ? 1 : 0}>▌</span
+    style:opacity={cursorOn ? 1 : 0}
   >
+    ▌
+  </span>
 {/if}
 
 {#if ring > 0 && ring < 1}
@@ -117,7 +119,9 @@
   <p class="m-0 mt-2 text-4xl text-muted">
     {typedText(ROLE, progress(t, 1.5, 2.1))}<span
       class="text-accent"
-      style:opacity={t > 1.45 && caretOn ? 1 : 0}>|</span
+      style:opacity={t > 1.45 && caretOn ? 1 : 0}
     >
+      |
+    </span>
   </p>
 </div>

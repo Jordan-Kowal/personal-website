@@ -101,6 +101,8 @@
 {#if collapse >= 1}
   <span
     class="absolute top-1/2 left-1/2 -translate-1/2 font-display text-[140px] leading-none text-accent"
-    style:opacity={cursorOn ? 1 : 0}>▌</span
+    style:opacity={cursorOn ? 1 : 0}
   >
+    ▌
+  </span>
 {/if}

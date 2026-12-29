@@ -47,7 +47,8 @@
     <span
       class="inline-block whitespace-pre"
       style:transform="translateY({(1 - enter) * 110 - leave * 110}%)"
-      >{letter}</span
     >
+      {letter}
+    </span>
   {/each}
 </span>
